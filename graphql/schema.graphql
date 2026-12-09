@@ -1,0 +1,88 @@
+scalar DateTime @scalar(class: "Nuwave\\Lighthouse\\Schema\\Types\\Scalars\\DateTime")
+
+# ============ Types ============
+
+type User {
+  id: ID!
+  name: String!
+  email: String!
+  posts: [Post!]! @hasMany
+  comments: [Comment!]! @hasMany
+  createdAt: DateTime! @rename(attribute: "created_at")
+}
+
+type Post {
+  id: ID!
+  title: String!
+  content: String!
+  author: User! @belongsTo
+  comments: [Comment!]! @hasMany
+  createdAt: DateTime! @rename(attribute: "created_at")
+  updatedAt: DateTime! @rename(attribute: "updated_at")
+}
+
+type Comment {
+  id: ID!
+  body: String!
+  author: User! @belongsTo
+  post: Post! @belongsTo
+  createdAt: DateTime! @rename(attribute: "created_at")
+}
+
+# One page of posts (bonus: page / limit pagination)
+type PostPage {
+  data: [Post!]!
+  total: Int!
+  page: Int!
+  limit: Int!
+  pages: Int!
+}
+
+type AuthPayload {
+  token: String!
+  user: User!
+}
+
+# ============ Inputs ============
+
+input CreatePostInput {
+  title: String! @rules(apply: ["required", "string", "max:255"])
+  content: String! @rules(apply: ["required", "string"])
+}
+
+input UpdatePostInput {
+  title: String @rules(apply: ["filled", "string", "max:255"])
+  content: String @rules(apply: ["filled", "string"])
+}
+
+# ============ Queries ============
+
+type Query {
+  users: [User!]! @all
+  user(id: ID! @eq): User @find
+  posts(page: Int = 1, limit: Int = 10): PostPage!
+    @field(resolver: "App\\GraphQL\\Queries\\Posts")
+  post(id: ID! @eq): Post @find
+  me: User @guard @auth
+}
+
+# ============ Mutations ============
+
+type Mutation {
+  login(
+    email: String! @rules(apply: ["required", "email"])
+    password: String! @rules(apply: ["required"])
+  ): AuthPayload! @field(resolver: "App\\GraphQL\\Mutations\\Login")
+
+  createPost(input: CreatePostInput!): Post!
+    @guard
+    @field(resolver: "App\\GraphQL\\Mutations\\CreatePost")
+
+  updatePost(id: ID!, input: UpdatePostInput!): Post!
+    @guard
+    @field(resolver: "App\\GraphQL\\Mutations\\UpdatePost")
+
+  deletePost(id: ID!): Post
+    @guard
+    @field(resolver: "App\\GraphQL\\Mutations\\DeletePost")
+}
